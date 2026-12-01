@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "name": "KOBrowser",
+      "priority": 1,
+      "action": "/bin/sh",
+      "params": "/mnt/us/kobrowser/run.sh launch",
+      "exitmenu": true
+    }
+  ]
+}

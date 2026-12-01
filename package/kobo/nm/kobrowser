@@ -1,0 +1,2 @@
+# NickelMenu entry for KOBrowser (https://pgaskin.net/NickelMenu/)
+menu_item:main:KOBrowser:cmd_spawn:quiet:exec /bin/sh /mnt/onboard/.adds/kobrowser/run.sh launch

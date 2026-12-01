@@ -1,0 +1,107 @@
+# GN args for the e-reader browser: content_shell for 32-bit armhf Kindles and
+# Kobos, drawing to the framebuffer (--ozone-platform=fbdev, see
+# build/ozone-fbdev). build/build.sh copies this file to src/out/<name>/args.gn.
+#
+# Notes:
+# * optimize_for_size is deliberately NOT set: ~50 MB smaller, but 20-30%
+#   slower layout and JavaScript on these CPUs.
+# * V8 lite mode is not usable: Blink needs WebAssembly, and lite mode +
+#   Wasm needs the DrumBrake interpreter, which V8 supports only on 64-bit.
+#   The browser runs with --jitless instead (no JIT code at runtime).
+# * The X11 platform is still compiled in (the project started as an X11
+#   build); it is unused. Turning it off needs a full rebuild and a re-test.
+
+target_os = "linux"
+target_cpu = "arm"
+arm_float_abi = "hard"
+arm_arch = "armv7-a"
+
+is_debug = false
+is_official_build = true
+is_component_build = false
+dcheck_always_on = false
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+treat_warnings_as_errors = false
+
+# Official builds default to PGO; there are no linux-arm profiles.
+chrome_pgo_phase = 0
+use_remoteexec = false
+
+v8_enable_lite_mode = false
+
+# Ozone: the framebuffer platform (build/ozone-fbdev/apply.sh adds the arg).
+use_ozone = true
+ozone_auto_platforms = false
+ozone_platform = "x11"
+ozone_platform_x11 = true
+ozone_platform_headless = true
+ozone_platform_fbdev = true
+use_gtk = false
+use_glib = false
+
+# Unused desktop, media and accessibility subsystems.
+enable_extensions = false
+enable_webui_ntp = false
+enable_background_mode = false
+enable_pdf = false
+enable_printing = false
+enable_print_preview = false
+enable_remoting = false
+enable_widevine = false
+enable_reporting = false
+proprietary_codecs = false
+rtc_use_h264 = false
+rtc_use_pipewire = false
+use_vaapi = false
+use_dbus = true
+use_udev = false
+use_alsa = false
+use_pulseaudio = false
+use_kerberos = false
+
+# GPU / Vulkan / WebGPU: no GPU, software compositing (--disable-gpu).
+enable_vulkan = false
+enable_swiftshader = false
+enable_swiftshader_vulkan = false
+use_dawn = false
+skia_use_dawn = false
+angle_build_tests = false
+
+# WebRTC extras: screen capture (also drops Xcomposite/Xdamage), samples, tools.
+rtc_use_x11_extensions = false
+rtc_build_examples = false
+rtc_build_tools = false
+
+# Video / audio decoding.
+media_use_ffmpeg = false
+enable_ffmpeg_video_decoders = false
+enable_av1_decoder = false
+enable_dav1d_decoder = false
+enable_libaom = false
+media_use_libvpx = false
+enable_media_remoting = false
+
+# On-device AI.
+enable_screen_ai_service = false
+enable_on_device_translation = false
+use_on_device_model_service = false
+webnn_use_tflite = false
+webnn_use_litert = false
+
+# Tracing tools (the trace processor stays: perfetto:export_json asserts it).
+enable_perfetto_unittests = false
+
+# Desktop integration.
+enable_vr = false
+enable_openxr = false
+use_bluez = false
+use_mpris = false
+enable_mdns = false
+enable_service_discovery = false
+use_libpci = false
+use_gio = false
+use_qt5 = false
+use_qt6 = false
+enable_gwp_asan = false

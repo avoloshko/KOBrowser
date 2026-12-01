@@ -1,0 +1,81 @@
+# Fast checks on every push and pull request: libeink builds from source (it
+# is the GPL-3.0 part: FBInk + build/eink/einkshim.c), and the scripts and the
+# KOReader plugin parse. The browser itself is too big for these runners; see
+# chromium-measure.yml and docs/RELEASING.md.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Keep in sync with FBINK_REF in build/build.sh.
+  FBINK_REF: bab62e96716ef978dab52048eb4d1c79a8eecfa7
+
+jobs:
+  libeink:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: NiLuJe/FBInk
+          ref: ${{ env.FBINK_REF }}
+          path: FBInk
+          submodules: recursive
+      - name: Install the ARM cross-compiler
+        # libc6-dev-armhf-cross (the ARM C library headers) is only a
+        # "recommends" of the compiler package; without it the compiler picks
+        # up the host's x86 headers.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-linux-gnueabihf libc6-dev-armhf-cross linux-libc-dev-armhf-cross
+      - name: Build libeink for Kobo and Kindle
+        # A build check: release builds use Chromium's clang and sysroot
+        # (build/build.sh package), so the library only needs the glibc
+        # bundled with the browser.
+        run: EINK_TOOLCHAIN=gnu sh build/eink/build.sh "$PWD/FBInk" "" "$PWD/eink-out"
+      - name: Check the exported interface
+        run: |
+          for lib in eink-out/libeink-kobo.so eink-out/libeink-kindle.so; do
+            syms=$(arm-linux-gnueabihf-nm -D --defined-only "$lib" | awk '{print $3}')
+            for f in eink_init eink_refresh eink_wait eink_device; do
+              echo "$syms" | grep -qx "$f" || { echo "$lib: missing $f"; exit 1; }
+            done
+            echo "$lib: OK"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libeink
+          path: eink-out/*.so
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends luajit
+      - name: Shell scripts
+        run: |
+          shellcheck -S error \
+            build/build.sh build/package_bundle.sh build/eink/build.sh \
+            build/ozone-fbdev/apply.sh build/kindle-shell/apply.sh \
+            package/build.sh package/kobrowser/run.sh \
+            package/kindle/documents/KOBrowser.sh tools/build.sh
+      - name: KOReader plugin (Lua syntax)
+        run: |
+          for f in package/koreader/plugins/kobrowser.koplugin/*.lua; do
+            luajit -b "$f" /dev/null && echo "$f: OK"
+          done
+      - name: Python and JSON
+        run: |
+          python3 -m py_compile build/patches/apply_pa_no_madvise.py
+          python3 -m json.tool package/kindle/extensions/kobrowser/menu.json > /dev/null
+      - name: VERSION and CHANGELOG agree
+        run: |
+          v=$(cat VERSION)
+          grep -q "^## \[$v\]" CHANGELOG.md || { echo "CHANGELOG.md has no section for $v"; exit 1; }

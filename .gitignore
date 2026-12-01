@@ -1,0 +1,13 @@
+# Build outputs
+dist/
+build/stage/
+build/ldso_list.txt
+build/eink/out/
+build/*.tar.gz
+build/*.gz
+tools/out/
+
+# Local environments and OS files
+.venv/
+.DS_Store
+*.log

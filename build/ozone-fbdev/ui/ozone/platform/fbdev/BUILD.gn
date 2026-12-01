@@ -1,0 +1,48 @@
+# Copyright 2026 The KOBrowser Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# kindle patch: Ozone platform that draws into /dev/fb0 (Kindle, Kobo).
+# Reuses the headless platform's window, screen and window manager; adds a
+# framebuffer canvas and evdev input.
+
+visibility = [ "//ui/ozone/*" ]
+
+source_set("fbdev") {
+  sources = [
+    "client_native_pixmap_factory_fbdev.cc",
+    "client_native_pixmap_factory_fbdev.h",
+    "fbdev_bar.cc",
+    "fbdev_bar.h",
+    "fbdev_keyboard.cc",
+    "fbdev_keyboard.h",
+    "fbdev_surface_factory.cc",
+    "fbdev_surface_factory.h",
+    "ozone_platform_fbdev.cc",
+    "ozone_platform_fbdev.h",
+  ]
+
+  defines = [ "OZONE_IMPLEMENTATION" ]
+
+  deps = [
+    "//base",
+    "//skia",
+    "//ui/base",
+    "//ui/base/cursor",
+    "//ui/base/ime",
+    "//ui/display",
+    "//ui/events",
+    "//ui/events:dom_keycode_converter",
+    "//ui/events/devices",
+    "//ui/events/ozone",
+    "//ui/events/ozone/evdev",
+    "//ui/events/ozone/layout",
+    "//ui/events/platform",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/ozone:ozone_base",
+    "//ui/ozone/common",
+    "//ui/ozone/platform/headless",
+    "//ui/platform_window",
+  ]
+}
