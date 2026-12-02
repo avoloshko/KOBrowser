@@ -2,9 +2,9 @@
 # build takes longer than a runner job may run (6 hours), so each part:
 #
 #   1. fetches and syncs Chromium, applies the patches, runs gn gen;
-#   2. sets every source file's timestamp to the same fixed date, so the build
-#      state from an earlier part (made from an identical checkout) is up to
-#      date against this checkout;
+#   2. sets every source file's timestamp to the same fixed date (siso checks
+#      content hashes, but only re-hashes files whose timestamp changed, so
+#      this spares it hashing the whole fresh checkout);
 #   3. restores the build directory saved by the previous part, if any;
 #   4. compiles until the time budget runs out;
 #   5. if the build finished: packages the release zips (artifact
@@ -67,8 +67,8 @@ jobs:
         run: build/build.sh patch gen
 
       - name: Reset source timestamps
-        # Everything outside out/ gets the same date in every part; restored
-        # build outputs are newer, so only what is really missing gets built.
+        # Same date in every part, so siso finds the sources unchanged without
+        # re-hashing them.
         run: |
           find "$WORK_DIR/src" -path "$WORK_DIR/src/out" -prune -o -print0 |
             xargs -0 touch -h -d @946684800
@@ -111,6 +111,8 @@ jobs:
             > "$WORK_DIR/build.log" 2>&1 || rc=$?
           kill "$watcher" 2>/dev/null || true
           tail -5 "$WORK_DIR/build.log"
+          # invalidate:0 means the restored build state was reused.
+          grep -h "load state done" "out/$OUT_NAME/siso.INFO" 2>/dev/null | cut -c1-300 || true
           prog=$(grep -oE '^\[[0-9]+/[0-9]+\]' "$WORK_DIR/build.log" | tail -1)
           echo "### Part ${{ inputs.part }}: ${prog:-no steps} after $(( ($(date +%s) - t) / 60 )) min (exit $rc)" \
             >> "$GITHUB_STEP_SUMMARY"
@@ -129,7 +131,9 @@ jobs:
         if: steps.compile.outputs.done == 'false'
         run: |
           mkdir -p "$WORK_DIR/state"
-          tar -C "$WORK_DIR/src/out" -cf - "$OUT_NAME" |
+          # posix format: timestamps to the nanosecond. With the default
+          # (whole seconds) siso sees every output as changed and rebuilds all.
+          tar --format=posix -C "$WORK_DIR/src/out" -cf - "$OUT_NAME" |
             zstd -T0 -3 -q -o "$WORK_DIR/state/state.tar.zst"
           ls -lh "$WORK_DIR/state"
 
