@@ -1,9 +1,29 @@
 # Releasing
 
-Release zips are built on a developer machine (a Linux host, or a Mac with
-OrbStack: see [BUILDING.md](BUILDING.md)) and uploaded to GitHub by hand. A
-full Chromium build doesn't fit in one free GitHub runner job (6-hour limit);
-`.github/workflows/chromium-measure.yml` measures how far one gets.
+Release zips are built either by GitHub Actions (`release.yml`, about 13-15
+hours across a chain of free runner jobs, no machine of your own needed) or on
+a developer machine with `build/build.sh` (a Linux host, or a Mac with
+OrbStack: see [BUILDING.md](BUILDING.md)).
+
+## With GitHub Actions
+
+1. Update [`VERSION`](../VERSION) and add a section to
+   [`CHANGELOG.md`](../CHANGELOG.md). Commit and push.
+2. Tag and push the tag:
+
+   ```sh
+   git tag -a "v$(cat VERSION)" -m "v$(cat VERSION)"
+   git push origin "v$(cat VERSION)"
+   ```
+
+   This starts **Release build**. When it is done, a draft release with the
+   zips, `SHA256SUMS` and the changelog section as notes is waiting under
+   Releases. (To build without a tag: Actions → Release build → Run workflow;
+   the zips are then the run's `kobrowser-dist` artifact.)
+3. Download the zips, test them on devices (step 3 below), then publish the
+   draft.
+
+## On your own machine
 
 1. Update [`VERSION`](../VERSION) and add a section to
    [`CHANGELOG.md`](../CHANGELOG.md).

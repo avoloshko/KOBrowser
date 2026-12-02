@@ -1,7 +1,6 @@
 # Fast checks on every push and pull request: libeink builds from source (it
 # is the GPL-3.0 part: FBInk + build/eink/einkshim.c), and the scripts and the
-# KOReader plugin parse. The browser itself is too big for these runners; see
-# chromium-measure.yml and docs/RELEASING.md.
+# KOReader plugin parse. The browser itself is built by release.yml.
 name: CI
 
 on:

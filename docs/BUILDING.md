@@ -151,13 +151,14 @@ Two GitHub Actions workflows live in `.github/workflows/`:
     cross-compiler, and checks its exported functions;
   * checks the shell scripts (shellcheck), the KOReader plugin's Lua syntax, the
     Python and JSON files, and that `VERSION` has a `CHANGELOG.md` section.
-* **`chromium-measure.yml`** is started by hand (Actions → Chromium build
-  measurement → Run workflow). It runs the real build on one free runner:
-  fetch, sync, patch, gn gen, then compile until its time budget runs out. The
-  job summary reports the stage times, build progress and rate, the projected
-  full compile time, and disk and memory use. A full build doesn't fit in one
-  6-hour runner job; these numbers are for planning a split build across
-  several jobs.
+* **`release.yml`** builds the release zips on free runners, started by a
+  `v*` tag or by hand (Actions → Release build → Run workflow). A full build
+  takes 12-14 hours on a 4-core runner and a job may run 6, so it is a chain of
+  up to six jobs (`build-part.yml`). Each fetches Chromium again (about 16
+  minutes), sets all source timestamps to one fixed date, restores the build
+  directory the previous job saved as an artifact, and compiles until its time
+  is up. The job that finishes packages the zips; the rest are skipped. The
+  zips are kept as the run's `kobrowser-dist` artifact and, for a tag, attached
+  to a draft release.
 
-Release builds are made on a developer machine with `build/build.sh` (see
-[RELEASING.md](RELEASING.md)).
+See [RELEASING.md](RELEASING.md) for making a release.
