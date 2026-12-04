@@ -158,7 +158,7 @@ Two GitHub Actions workflows live in `.github/workflows/`:
   minutes), sets all source timestamps to one fixed date, restores the build
   directory the previous job saved as an artifact, and compiles until its time
   is up. The job that finishes packages the zips; the rest are skipped. The
-  zips are kept as the run's `kobrowser-dist` artifact and, for a tag, attached
-  to a draft release.
+  zips are kept as the run's `kobrowser-dist` artifact; for a tag, the workflow
+  also publishes the GitHub release with them and a provenance attestation.
 
 See [RELEASING.md](RELEASING.md) for making a release.

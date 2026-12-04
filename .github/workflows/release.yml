@@ -4,21 +4,18 @@
 # previous one saved, and once one finishes, the rest are skipped. Six parts
 # allow about 30 hours, twice the expected need.
 #
-# Start it by pushing a tag (v<VERSION>) or by hand: Actions -> Release build
-# -> Run workflow. The zips are always kept as the run's kobrowser-dist
-# artifact; for a tag, or when "draft_release" is ticked, they also go to a
-# draft GitHub release, published by hand after testing (docs/RELEASING.md).
+# Pushing a tag v<VERSION> builds and publishes the GitHub release end to end:
+# the zips and SHA256SUMS are attached by this workflow, with a signed build
+# provenance attestation (gh attestation verify <zip> -R <owner>/<repo>) that
+# proves they were built here from the tagged commit. Nothing is uploaded by
+# hand. Run by hand (Actions -> Release build -> Run workflow) it is a test
+# build: the zips are only the run's kobrowser-dist artifact.
 name: Release build
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      draft_release:
-        description: "Also create a draft GitHub release v<VERSION> with the zips"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -63,7 +60,9 @@ jobs:
     if: always() && contains(needs.*.outputs.done, 'true')
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: write       # create the release
+      id-token: write       # sign the provenance attestation
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -74,15 +73,32 @@ jobs:
         run: |
           { echo "## Release zips"; echo '```'; ls -l dist; cat dist/SHA256SUMS; echo '```'; } \
             >> "$GITHUB_STEP_SUMMARY"
-      - name: Draft GitHub release
-        if: github.ref_type == 'tag' || inputs.draft_release
+      - name: Attest build provenance
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.zip
+      - name: Publish the GitHub release
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=$(cat VERSION)
-          if [ "${{ github.ref_type }}" = tag ] && [ "${{ github.ref_name }}" != "v$v" ]; then
-            echo "::error::tag ${{ github.ref_name }} doesn't match VERSION ($v)"; exit 1
+          tag="${{ github.ref_name }}"
+          if [ "$tag" != "v$v" ]; then
+            echo "::error::tag $tag doesn't match VERSION ($v)"; exit 1
           fi
-          awk "/^## \\[$v\\]/{f=1;next} /^## \\[/{f=0} f" CHANGELOG.md > notes.md
-          gh release create "v$v" dist/kobrowser-*-"$v".zip dist/SHA256SUMS \
-            --draft --title "v$v" --notes-file notes.md --target "$GITHUB_SHA"
+          {
+            sed -e "s/{VERSION}/$v/g" -e "s#{REPO}#$GITHUB_REPOSITORY#g" .github/release-notes.md
+            echo
+            echo "## Changes"
+            awk "/^## \\[$v\\]/{f=1;next} /^## \\[/{f=0} f" CHANGELOG.md
+          } > notes.md
+          files=(dist/kobrowser-*-"$v".zip dist/SHA256SUMS)
+          if gh release view "$tag" > /dev/null 2>&1; then
+            # A release for this tag exists already: replace its files and notes.
+            gh release upload "$tag" "${files[@]}" --clobber
+            gh release edit "$tag" --title "KOBrowser $v" --notes-file notes.md --draft=false
+          else
+            gh release create "$tag" "${files[@]}" --title "KOBrowser $v" --notes-file notes.md --verify-tag
+          fi
